@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Water-matter</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root {
+  --bg: #070d16;
+  --bg2: #0d1726;
+  --card: #121e31;
+  --card2: #172740;
+  --text: #f1f5f9;
+  --hint: #8ca0b8;
+  --accent: #38bdf8;
+  --accent2: #0284c7;
+  --accent-soft: rgba(56, 189, 248, 0.14);
+  --done: #10b981;
+  --done-soft: rgba(16, 185, 129, 0.16);
+  --warn: #f59e0b;
+  --warn-soft: rgba(245, 158, 11, 0.15);
+  --line: rgba(148, 163, 184, 0.16);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+}
+
+@keyframes letterIn {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.8);
+    filter: blur(5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes softFade {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes popNum {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.07); }
+  100% { transform: scale(1); }
+}
+
+.pop {
+  animation: popNum 0.25s ease;
+}
+
+/* Отдельный экран интро с автопереходом */
+#introView {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: radial-gradient(circle at 50% 30%, rgba(2, 132, 199, 0.24), var(--bg) 70%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  transition: opacity 0.45s ease;
+}
+
+#introView.fade-out {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#introView.hidden {
+  display: none;
+}
+
+.title-letters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+
+.ch {
+  display: inline-block;
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+  opacity: 0;
+  animation: letterIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ch.hyphen {
+  color: var(--accent);
+  margin: 0 2px;
+}
+
+.ch.second {
+  color: var(--accent);
+}
+
+.intro-sub {
+  color: var(--hint);
+  font-size: 14px;
+  margin: 0 0 18px;
+  animation: softFade 0.5s ease 0.35s both;
+}
+
+.intro-progress-wrap {
+  width: 220px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(148, 163, 184, 0.2);
+  overflow: hidden;
+  animation: softFade 0.5s ease 0.45s both;
+}
+
+.intro-progress-bar {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent2), var(--accent));
+  transition: width 1.65s linear;
+}
+
+/* Экран трекера */
+#trackerView {
+  display: none;
+  max-width: 500px;
+  margin: 0 auto;
+  padding: 16px 16px 42px;
+  animation: softFade 0.4s ease both;
+}
+
+#trackerView.active {
+  display: block;
+}
+
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.tag {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  color: var(--accent);
+}
+
+h1 {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.btn-mini {
+  background: var(--card);
+  color: var(--hint);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 15px;
+  margin-bottom: 12px;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.muted {
+  color: var(--hint);
+  font-size: 13px;
+  margin: 0;
+}
+
+.pill {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 99px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.pill.ok {
+  background: var(--done-soft);
+  color: var(--done);
+}
+
+.pill.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.big-stat {
+  font-size: 28px;
+  font-weight: 800;
+  margin: 8px 0;
+  display: inline-block;
+}
+
+.big-stat span.goal-m {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--hint);
+}
+
+.track {
+  height: 11px;
+  border-radius: 99px;
+  background: var(--bg2);
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--accent2), var(--accent));
+  transition: width 0.3s ease;
+}
+
+.fill.ok {
+  background: linear-gradient(90deg, #059669, var(--done));
+}
+
+.fill.warn {
+  background: linear-gradient(90deg, #d97706, var(--warn));
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.box {
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 11px;
+}
+
+.box-val {
+  font-size: 17px;
+  font-weight: 800;
+  margin-top: 4px;
+}
+
+.tip-box {
+  margin-top: 12px;
+  padding: 11px 12px;
+  border-radius: 13px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.tip-box.under {
+  border-color: rgba(56, 189, 248, 0.32);
+  background: rgba(56, 189, 248, 0.08);
+}
+
+.tip-box.over {
+  border-color: rgba(245, 158, 11, 0.42);
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.tip-box.good {
+  border-color: rgba(16, 185, 129, 0.38);
+  background: rgba(16, 185, 129, 0.09);
+}
+
+h2 {
+  font-size: 15px;
+  font-weight: 800;
+  margin: 0 0 10px;
+}
+
+.drink-selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.drink-chip {
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  color: var(--hint);
+  border-radius: 99px;
+  padding: 7px 11px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.drink-chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.add-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+button {
+  border: 0;
+  border-radius: 12px;
+  font-family: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:active {
+  transform: scale(0.96);
+}
+
+.btn-ml {
+  background: var(--card2);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  color: var(--text);
+  padding: 11px 6px;
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.btn-ml b {
+  color: var(--accent);
+}
+
+.btn-ml small {
+  color: var(--hint);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.custom-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.btn-add-custom {
+  background: var(--accent2);
+  color: #fff;
+  padding: 0 14px;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+.breakdown-line {
+  font-size: 11.5px;
+  color: var(--hint);
+  margin: 4px 0 10px;
+  line-height: 1.4;
+}
+
+.btn-rst {
+  width: 100%;
+  padding: 10px;
+  background: transparent;
+  color: var(--hint);
+  border: 1px dashed var(--line);
+  font-size: 12.5px;
+}
+
+.cal-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--hint);
+  margin-bottom: 8px;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+
+.c-day {
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 6px 2px;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.c-day.sel {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.c-day.ok {
+  background: var(--done-soft);
+  border-color: rgba(16, 185, 129, 0.4);
+}
+
+.c-day.over {
+  background: var(--warn-soft);
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.c-day.fut {
+  opacity: 0.4;
+}
+
+.c-l1 { font-size: 10px; color: var(--hint); font-weight: 700; }
+.c-l2 { font-size: 11px; font-weight: 800; }
+.c-l3 { font-size: 10px; color: var(--accent); font-weight: 700; }
+.c-day.ok .c-l3 { color: var(--done); }
+.c-day.over .c-l3 { color: var(--warn); }
+
+.c-info {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  gap: 8px;
+}
+
+.w-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+input[type="number"] {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg2);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  outline: none;
+}
+
+.btn-save {
+  background: var(--accent2);
+  color: #fff;
+  padding: 0 16px;
+  font-size: 14px;
+}
+</style>
+</head>
+<body>
+
+  <!-- 1. ОТДЕЛЬНЫЙ ЭКРАН ИНТРО (сам переходит к трекеру без нажатий) -->
+  <section id="introView">
+    <div class="title-letters" id="lettersBox"></div>
+    <p class="intro-sub">Загружаем трекер воды и жидкости...</p>
+    <div class="intro-progress-wrap">
+      <div class="intro-progress-bar" id="introBar"></div>
+    </div>
+  </section>
+
+  <!-- 2. ЭКРАН ТРЕКЕРА -->
+  <main id="trackerView">
+    <div class="top-bar">
+      <div>
+        <div class="tag">WATER-MATTER</div>
+        <h1 id="helloText">Трекер воды</h1>
+      </div>
+      <button type="button" class="btn-mini" id="replayIntro">Интро</button>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <p class="muted" id="statusLine">Общая жидкость и чистая вода за день</p>
+        <span class="pill" id="pctPill">0%</span>
+      </div>
+
+      <div class="big-stat" id="counterBox">
+        <span id="curTotalMl">0</span> <span class="goal-m">/ <span id="goalTotalMl">0</span> мл всей жидкости</span>
+      </div>
+
+      <div class="track">
+        <div class="fill" id="mainFill"></div>
+      </div>
+
+      <div class="two-col">
+        <div class="box">
+          <div class="muted">Чистая вода сегодня</div>
+          <div class="box-val"><span id="curWaterMl">0</span> / <span id="goalWaterMl">0</span> мл</div>
+          <div class="muted" style="font-size:11px;margin-top:3px">Норма воды: 48% от жидкости</div>
+        </div>
+        <div class="box">
+          <div class="muted">Вся жидкость (вес × 30)</div>
+          <div class="box-val"><span id="totalNorm">0</span> мл</div>
+          <div class="muted" style="font-size:11px;margin-top:3px">Вода + чай, кофе, какао, газ.</div>
+        </div>
+      </div>
+
+      <div class="tip-box under" id="hydrationTip"></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:8px">
+        <h2 style="margin:0">Добавить жидкость</h2>
+        <span class="muted" id="todayLbl"></span>
+      </div>
+
+      <div class="drink-selector" id="drinkChips">
+        <button type="button" class="drink-chip active" data-drink="water">💧 Вода</button>
+        <button type="button" class="drink-chip" data-drink="soda">🥤 Газированные</button>
+        <button type="button" class="drink-chip" data-drink="tea">🍵 Чай</button>
+        <button type="button" class="drink-chip" data-drink="coffee">☕ Кофе</button>
+        <button type="button" class="drink-chip" data-drink="cocoa">🍫 Какао</button>
+      </div>
+
+      <div class="add-row">
+        <button type="button" class="btn-ml" id="b150"><b>+150 мл</b><small id="lbl150">вода · стакан</small></button>
+        <button type="button" class="btn-ml" id="b250"><b>+250 мл</b><small id="lbl250">вода · кружка</small></button>
+        <button type="button" class="btn-ml" id="b500"><b>+500 мл</b><small id="lbl500">вода · бутылка</small></button>
+      </div>
+
+      <div class="custom-row">
+        <input type="number" id="customMlInput" min="1" max="5000" step="10" placeholder="Своё кол-во (мл), напр. 200" />
+        <button type="button" class="btn-add-custom" id="btnAddCustom">+ Добавить</button>
+      </div>
+
+      <div class="breakdown-line" id="drinkBreakdown">
+        Вода: 0 мл · Газированные: 0 мл · Чай: 0 мл · Кофе: 0 мл · Какао: 0 мл
+      </div>
+
+      <button type="button" class="btn-rst" id="bReset">Сбросить всю жидкость за сегодня</button>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:6px">
+        <h2 style="margin:0">Календарь на 30 дней</h2>
+        <span class="muted" id="doneSummary">0 дн.</span>
+      </div>
+      <div class="cal-head">
+        <span id="startSummary">Старт: сегодня</span>
+        <span id="avgSummary">Среднее: 0 мл</span>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+      <div class="c-info">
+        <span id="selDayName">Сегодня</span>
+        <strong id="selDayVal">0 мл</strong>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Вес тела (кг)</h2>
+      <p class="muted">Вся жидкость = вес × 30 мл · Норма чистой воды = 48% от всей жидкости</p>
+      <div class="w-form">
+        <input type="number" id="weightInput" min="20" max="300" step="0.5" value="70" />
+        <button type="button" class="btn-save" id="saveWeight">Сохранить</button>
+      </div>
+    </div>
+  </main>
+
+<script>
+(function () {
+  var word = "Water-matter";
+  var box = document.getElementById("lettersBox");
+  for (var i = 0; i < word.length; i++) {
+    var c = word.charAt(i);
+    var el = document.createElement("span");
+    el.textContent = c;
+    el.className = "ch" + (c === "-" ? " hyphen" : (i >= 6 ? " second" : ""));
+    el.style.animationDelay = (i * 0.05) + "s";
+    box.appendChild(el);
+  }
+
+  var DRINKS = [
+    { id: "water", label: "Вода", icon: "💧" },
+    { id: "soda", label: "Газированные", icon: "🥤" },
+    { id: "tea", label: "Чай", icon: "🍵" },
+    { id: "coffee", label: "Кофе", icon: "☕" },
+    { id: "cocoa", label: "Какао", icon: "🍫" }
+  ];
+
+  var store = {};
+  function getVal(k) {
+    try { return window.localStorage.getItem(k); }
+    catch (e) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; }
+  }
+  function setVal(k, v) {
+    store[k] = String(v);
+    try { window.localStorage.setItem(k, String(v)); } catch (e) {}
+  }
+
+  var tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  if (tg) {
+    try {
+      tg.ready();
+      tg.expand();
+      var u = tg.initDataUnsafe && tg.initDataUnsafe.user;
+      if (u && u.first_name) {
+        document.getElementById("helloText").textContent = "Привет, " + u.first_name + "!";
+      }
+    } catch (e) {}
+  }
+
+  var introView = document.getElementById("introView");
+  var trackerView = document.getElementById("trackerView");
+  var introBar = document.getElementById("introBar");
+  var autoTimer = null;
+  var hideTimer = null;
+
+  function goToTracker() {
+    clearTimeout(autoTimer);
+    clearTimeout(hideTimer);
+    introView.classList.add("fade-out");
+    trackerView.classList.add("active");
+    hideTimer = setTimeout(function () {
+      introView.classList.add("hidden");
+    }, 450);
+  }
+
+  function startAutoIntro() {
+    clearTimeout(autoTimer);
+    clearTimeout(hideTimer);
+    trackerView.classList.remove("active");
+    introView.classList.remove("hidden");
+    introView.classList.remove("fade-out");
+    introBar.style.transition = "none";
+    introBar.style.width = "0%";
+    void introBar.offsetWidth;
+    introBar.style.transition = "width 1.65s linear";
+    introBar.style.width = "100%";
+    autoTimer = setTimeout(goToTracker, 1800);
+  }
+
+  document.getElementById("replayIntro").addEventListener("click", startAutoIntro);
+  startAutoIntro();
+
+  function toKey(dt) {
+    return dt.getFullYear() + "-" +
+      String(dt.getMonth() + 1).padStart(2, "0") + "-" +
+      String(dt.getDate()).padStart(2, "0");
+  }
+  function fromKey(s) {
+    var p = String(s).split("-");
+    return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  }
+
+  var startKey = getVal("wm_v3_start");
+  if (!startKey) {
+    startKey = toKey(new Date());
+    setVal("wm_v3_start", startKey);
+  }
+  var selKey = toKey(new Date());
+  var selectedDrink = "water";
+
+  function parseKg(raw) {
+    var n = parseFloat(String(raw == null ? "" : raw).replace(",", ".").trim());
+    return (!isNaN(n) && n >= 20 && n <= 300) ? Math.round(n * 10) / 10 : null;
+  }
+
+  var savedKg = parseKg(getVal("wm_v3_kg"));
+  var kg = savedKg !== null ? savedKg : 70;
+  var wInput = document.getElementById("weightInput");
+  wInput.value = kg;
+
+  function calc(weightKg) {
+    var total = Math.round(weightKg * 30);
+    var pure = Math.round(total * 0.48);
+    return { total: total, pure: pure };
+  }
+
+  function emptyDayMap() {
+    return { water: 0, soda: 0, tea: 0, coffee: 0, cocoa: 0 };
+  }
+
+  function getDayMap(k) {
+    var raw = getVal("wm_v3_map_" + k);
+    if (raw) {
+      try {
+        var obj = JSON.parse(raw);
+        var base = emptyDayMap();
+        for (var i = 0; i < DRINKS.length; i++) {
+          var id = DRINKS[i].id;
+          var v = parseInt(obj[id] || "0", 10);
+          base[id] = (!isNaN(v) && v > 0) ? v : 0;
+        }
+        return base;
+      } catch (e) {}
+    }
+    var legacyWater = parseInt(getVal("wm_v2_d_" + k) || "0", 10);
+    var m = emptyDayMap();
+    m.water = (!isNaN(legacyWater) && legacyWater > 0) ? legacyWater : 0;
+    return m;
+  }
+
+  function saveDayMap(k, mapObj) {
+    var clean = emptyDayMap();
+    for (var i = 0; i < DRINKS.length; i++) {
+      var id = DRINKS[i].id;
+      clean[id] = Math.max(0, Math.round(mapObj[id] || 0));
+    }
+    setVal("wm_v3_map_" + k, JSON.stringify(clean));
+  }
+
+  function sumTotal(mapObj) {
+    var s = 0;
+    for (var i = 0; i < DRINKS.length; i++) {
+      s += (mapObj[DRINKS[i].id] || 0);
+    }
+    return s;
+  }
+
+  function getDrinkMeta(id) {
+    for (var i = 0; i < DRINKS.length; i++) {
+      if (DRINKS[i].id === id) return DRINKS[i];
+    }
+    return DRINKS[0];
+  }
+
+  function syncDrinkButtons() {
+    var meta = getDrinkMeta(selectedDrink);
+    var chips = document.querySelectorAll(".drink-chip");
+    for (var i = 0; i < chips.length; i++) {
+      var ch = chips[i];
+      if (ch.getAttribute("data-drink") === selectedDrink) ch.classList.add("active");
+      else ch.classList.remove("active");
+    }
+    document.getElementById("lbl150").textContent = meta.label.toLowerCase() + " · стакан";
+    document.getElementById("lbl250").textContent = meta.label.toLowerCase() + " · кружка";
+    document.getElementById("lbl500").textContent = meta.label.toLowerCase() + " · бутылка";
+  }
+
+  var chipNodes = document.querySelectorAll(".drink-chip");
+  for (var cIdx = 0; cIdx < chipNodes.length; cIdx++) {
+    chipNodes[cIdx].addEventListener("click", function () {
+      selectedDrink = this.getAttribute("data-drink") || "water";
+      syncDrinkButtons();
+    });
+  }
+  syncDrinkButtons();
+
+  function bump() {
+    var el = document.getElementById("counterBox");
+    el.classList.remove("pop");
+    void el.offsetWidth;
+    el.classList.add("pop");
+  }
+
+  function render() {
+    var tKey = toKey(new Date());
+    var n = calc(kg);
+    var todayMap = getDayMap(tKey);
+    var totalDrunk = sumTotal(todayMap);
+    var waterDrunk = todayMap.water;
+
+    var pctTotal = n.total > 0 ? Math.min(100, Math.round((totalDrunk / n.total) * 100)) : 0;
+    var isOverFluid = totalDrunk > n.total && n.total > 0;
+    var isWaterOk = waterDrunk >= n.pure && n.pure > 0;
+
+    document.getElementById("curTotalMl").textContent = totalDrunk;
+    document.getElementById("goalTotalMl").textContent = n.total;
+    document.getElementById("curWaterMl").textContent = waterDrunk;
+    document.getElementById("goalWaterMl").textContent = n.pure;
+    document.getElementById("totalNorm").textContent = n.total;
+
+    var pill = document.getElementById("pctPill");
+    var fill = document.getElementById("mainFill");
+    fill.style.width = pctTotal + "%";
+
+    if (isOverFluid) {
+      pill.textContent = "Перебор " + Math.round((totalDrunk / n.total) * 100) + "%";
+      pill.className = "pill warn";
+      fill.className = "fill warn";
+    } else if (isWaterOk) {
+      pill.textContent = pctTotal + "% · Вода в норме";
+      pill.className = "pill ok";
+      fill.className = "fill ok";
+    } else {
+      pill.textContent = pctTotal + "%";
+      pill.className = "pill";
+      fill.className = "fill";
+    }
+
+    var waterLeft = Math.max(0, n.pure - waterDrunk);
+    document.getElementById("statusLine").textContent = isWaterOk
+      ? "Чистая вода в норме (" + waterDrunk + "/" + n.pure + " мл) · Вес " + kg + " кг"
+      : "До нормы чистой воды осталось: " + waterLeft + " мл · Вес " + kg + " кг";
+
+    // Аккуратная подсказка/предупреждение по жидкости и чистой воде
+    var tipEl = document.getElementById("hydrationTip");
+    if (isOverFluid) {
+      var extraMl = totalDrunk - n.total;
+      tipEl.className = "tip-box over";
+      tipEl.innerHTML =
+        "<b>Вы перепили норму жидкости на " + extraMl + " мл:</b> лишний объем нагружает почки и сердце, может вызвать отёки, тяжесть в животе и вымывать часть электролитов — лучше притормозить и распределить питьё плавно.";
+    } else if (!isWaterOk) {
+      tipEl.className = "tip-box under";
+      tipEl.innerHTML =
+        "<b>Не допили норму чистой воды (" + waterLeft + " мл):</b> при нехватке чистой воды чаще появляются вялость, сухость во рту, рассеянность и лёгкая головная боль — даже если часть жидкости уже добрали другими напитками.";
+    } else {
+      tipEl.className = "tip-box good";
+      tipEl.innerHTML =
+        "<b>Отличный баланс:</b> чистая вода (" + waterDrunk + " мл) набрана, а общий объём жидкости держится в пределах нормы.";
+    }
+
+    // Расшифровка по видам жидкости за сегодня
+    var parts = [];
+    for (var i = 0; i < DRINKS.length; i++) {
+      var dMeta = DRINKS[i];
+      parts.push(dMeta.label + ": " + (todayMap[dMeta.id] || 0) + " мл");
+    }
+    document.getElementById("drinkBreakdown").textContent = parts.join(" · ");
+
+    document.getElementById("todayLbl").textContent =
+      new Date().toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
+
+    var sDate = fromKey(startKey);
+    var tDate = fromKey(tKey);
+    if (Math.floor((tDate.getTime() - sDate.getTime()) / 86400000) >= 30) {
+      sDate = new Date(tDate);
+      sDate.setDate(tDate.getDate() - 29);
+    }
+
+    document.getElementById("startSummary").textContent =
+      "Старт: " + sDate.toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
+
+    var grid = document.getElementById("calGrid");
+    grid.innerHTML = "";
+    var sum = 0, pastCnt = 0, okCnt = 0, picked = null;
+
+    for (var dIdx = 0; dIdx < 30; dIdx++) {
+      var dt = new Date(sDate);
+      dt.setDate(sDate.getDate() + dIdx);
+      var k = toKey(dt);
+      var dMap = getDayMap(k);
+      var amt = sumTotal(dMap);
+      var fut = dt.getTime() > tDate.getTime();
+      var isToday = k === tKey;
+      var dayOver = !fut && amt > n.total && n.total > 0;
+      var dayOk = !fut && !dayOver && dMap.water >= n.pure && n.pure > 0;
+
+      if (!fut) {
+        pastCnt++;
+        sum += amt;
+        if (dayOk) okCnt++;
+      }
+
+      var btn = document.createElement("button");
+      btn.type = "button";
+      var cls = ["c-day"];
+      if (k === selKey) cls.push("sel");
+      if (dayOver) cls.push("over");
+      else if (dayOk) cls.push("ok");
+      if (fut) cls.push("fut");
+      btn.className = cls.join(" ");
+
+      var dm = String(dt.getDate()).padStart(2, "0") + "." + String(dt.getMonth() + 1).padStart(2, "0");
+      var valTxt = fut ? "—" : (amt >= 1000 ? (amt / 1000).toFixed(1) + "л" : amt + "");
+      btn.innerHTML =
+        '<span class="c-l1">' + (isToday ? "Сег" : "Д" + (dIdx + 1)) + "</span>" +
+        '<span class="c-l2">' + dm + "</span>" +
+        '<span class="c-l3">' + valTxt + "</span>";
+
+      (function (kCopy) {
+        btn.addEventListener("click", function () {
+          selKey = kCopy;
+          render();
+        });
+      })(k);
+
+      grid.appendChild(btn);
+
+      if (k === selKey || (isToday && !picked)) {
+        picked = { dt: dt, num: dIdx + 1, map: dMap, amt: amt, isToday: isToday, fut: fut };
+      }
+    }
+
+    document.getElementById("doneSummary").textContent =
+      okCnt + " / " + Math.max(1, pastCnt) + " дн. по воде";
+    document.getElementById("avgSummary").textContent =
+      "Среднее: " + (pastCnt > 0 ? Math.round(sum / pastCnt) : 0) + " мл";
+
+    if (picked) {
+      var fDate = picked.dt.toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
+      document.getElementById("selDayName").textContent = picked.isToday
+        ? "Сегодня (" + fDate + ")"
+        : "День " + picked.num + " · " + fDate;
+      document.getElementById("selDayVal").textContent = picked.fut
+        ? "Впереди · норма " + n.total + " мл"
+        : picked.amt + " мл (вода: " + picked.map.water + "/" + n.pure + " мл)";
+    }
+  }
+
+  function addDrinkAmount(ml) {
+    var safeMl = Math.round(ml);
+    if (!safeMl || safeMl <= 0) return;
+    var k = toKey(new Date());
+    var mapObj = getDayMap(k);
+    mapObj[selectedDrink] = (mapObj[selectedDrink] || 0) + safeMl;
+    saveDayMap(k, mapObj);
+    selKey = k;
+    bump();
+    render();
+  }
+
+  document.getElementById("b150").addEventListener("click", function () { addDrinkAmount(150); });
+  document.getElementById("b250").addEventListener("click", function () { addDrinkAmount(250); });
+  document.getElementById("b500").addEventListener("click", function () { addDrinkAmount(500); });
+
+  var customInput = document.getElementById("customMlInput");
+  function submitCustomMl() {
+    var val = parseFloat(String(customInput.value || "").replace(",", ".").trim());
+    if (isNaN(val) || val <= 0 || val > 5000) return;
+    addDrinkAmount(val);
+    customInput.value = "";
+  }
+  document.getElementById("btnAddCustom").addEventListener("click", submitCustomMl);
+  customInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      submitCustomMl();
+    }
+  });
+
+  document.getElementById("bReset").addEventListener("click", function () {
+    var k = toKey(new Date());
+    saveDayMap(k, emptyDayMap());
+    selKey = k;
+    bump();
+    render();
+  });
+
+  function updateWeight() {
+    var parsed = parseKg(wInput.value);
+    if (parsed === null) {
+      wInput.value = kg;
+      return;
+    }
+    kg = parsed;
+    wInput.value = kg;
+    setVal("wm_v3_kg", kg);
+    bump();
+    render();
+  }
+
+  document.getElementById("saveWeight").addEventListener("click", updateWeight);
+  wInput.addEventListener("change", updateWeight);
+
+  render();
+})();
+</script>
+</body>
+</html>
